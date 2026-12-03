@@ -9,6 +9,7 @@
 // back the phase and cursor it was given, until the phase is "done".
 
 import prisma from "../db.server";
+import { refreshItem } from "./scan.server";
 import { aiConfigured } from "./ai.server";
 import { applyAiAltBatch, applyAiBatch, applyAltBatch, applyTemplateBatch } from "./meta.server";
 import { addUsage, remaining } from "./usage.server";
@@ -146,13 +147,41 @@ export async function runFixStep(admin: AdminClient, shop: string, plan: PlanNam
     }
     case "alt-template": {
       const left = await remaining(shop, plan, "altEdits");
-      if (left <= 0) return result(after(plan, step));
+      if (left <= 0) {
+        await reconcileProductAlt(shop);
+        return result(after(plan, step));
+      }
       const out = await applyAltBatch({ admin, shop, scope: "missing", afterId: step.afterId, allowance: allowanceOf(left) });
       await addUsage(shop, "altEdits", out.applied);
       const finished = out.done || out.limited;
+      if (finished) await reconcileProductAlt(shop);
       return result(finished ? after(plan, step) : { ...step, afterId: out.lastId }, { altFixed: out.applied });
     }
     default:
       return result({ ...step, phase: "done" });
+  }
+}
+
+/**
+ * Products whose stored missing-alt count no longer matches their stored
+ * images (the count only refreshes for products a batch touched) get it
+ * recounted, so the score and the issue list match the Image alt text page.
+ */
+export async function reconcileProductAlt(shop: string) {
+  const stale = await prisma.auditItem.findMany({
+    where: { shop, resource: "product", missingAlt: { gt: 0 } },
+    select: { resourceId: true, missingAlt: true },
+    take: 2000,
+  });
+  if (!stale.length) return;
+  const missing = await prisma.auditImage.groupBy({
+    by: ["productId"],
+    where: { shop, alt: "", productId: { in: stale.map((s) => s.resourceId) } },
+    _count: { _all: true },
+  });
+  const byProduct = new Map(missing.map((m) => [m.productId, m._count._all]));
+  for (const it of stale) {
+    const now = byProduct.get(it.resourceId) ?? 0;
+    if (now !== it.missingAlt) await refreshItem(shop, it.resourceId, { missingAlt: now });
   }
 }

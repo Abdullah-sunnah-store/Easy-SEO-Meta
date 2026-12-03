@@ -180,11 +180,9 @@ export default function Dashboard() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const quickWins = data.issues.slice(0, 3);
-  // An audit saved before images were stored can report missing alt text that
-  // isn't in the image table yet, so check the audit's own issue list too.
-  const missingFixed =
-    data.fixable.total === 0 && !data.issues.some((i) => ["title_missing", "desc_missing", "alt_missing"].includes(i.code));
-  const leftoverFix = data.issues.find((i) => ["title_missing", "desc_missing", "alt_missing"].includes(i.code))?.link;
+  // Step 2 covers what "Fix it for me" can fill: SEO titles and descriptions on
+  // every page type, and alt text on product images.
+  const missingFixed = data.fixable.total === 0;
 
   return (
     <Page>
@@ -233,12 +231,7 @@ export default function Dashboard() {
 
         {!(scan?.finishedAt && missingFixed && data.llmsEnabled) && (
           <Layout.Section>
-            <GettingStarted
-              audited={Boolean(scan?.finishedAt)}
-              fixed={missingFixed}
-              llmsOn={data.llmsEnabled}
-              fixUrl={data.fixable.total === 0 && !missingFixed ? leftoverFix : undefined}
-            />
+            <GettingStarted audited={Boolean(scan?.finishedAt)} fixed={missingFixed} llmsOn={data.llmsEnabled} />
           </Layout.Section>
         )}
 
