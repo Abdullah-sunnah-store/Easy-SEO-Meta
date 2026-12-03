@@ -13,6 +13,7 @@ import {
   TITLE_MAX,
   parseTemplates,
   renderTemplate,
+  truncate,
   type Resource,
 } from "../lib/templates";
 
@@ -147,6 +148,11 @@ export async function applyTemplateBatch(args: {
 
   const edits = items.map((it) => {
     const r = renderFor(resource, settings?.templates ?? "{}", it, name);
+    // A template built only from the item's own text (the default product one
+    // is "{{excerpt}}") renders empty for an item with no description, which
+    // would leave the field missing. Fall back to a plain, true sentence.
+    if (!r.title) r.title = truncate(name ? `${it.title} | ${name}` : it.title, TITLE_MAX);
+    if (!r.description) r.description = truncate(name ? `Shop ${it.title} at ${name}.` : `Shop ${it.title}.`, DESCRIPTION_MAX);
     // "missing" fills only the empty field and keeps whatever was written by hand.
     return {
       resourceId: it.resourceId,

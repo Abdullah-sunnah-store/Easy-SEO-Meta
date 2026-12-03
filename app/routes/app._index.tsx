@@ -21,13 +21,18 @@ import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getActivePlan } from "../models/billing.server";
 import { getScanState, runScanStep, startScan } from "../models/scan.server";
-import { getUsage } from "../models/usage.server";
+import { getUsage, remaining } from "../models/usage.server";
 import { ISSUES, parseIssues, scoreTone, type IssueCode } from "../lib/audit";
 import { RESOURCES, RESOURCE_LABEL } from "../lib/templates";
 import { can, formatLimit, limit, FEATURE_MIN_PLAN } from "../lib/plans";
 import { REFERRAL_TRIAL_BONUS } from "../lib/affiliate";
 import { shopReferralOf } from "../models/affiliate.server";
 import { ReferralCodeCard } from "../components/ReferralCodeCard";
+import { firstStep, fixableCounts, parseStep, runFixStep, type FixStepResult } from "../models/quickfix.server";
+import { buildTips, dismissTip } from "../models/tips.server";
+import { AiError, aiConfigured } from "../models/ai.server";
+import { AdminError } from "../models/admin.server";
+import { FixItCard, GettingStarted, RecommendedCard } from "../components/QuickStart";
 
 const FIX_LINK: Partial<Record<IssueCode, string>> = {
   title_missing: "/app/meta?issue=title_missing",
@@ -48,12 +53,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const plan = await getActivePlan(admin);
-  const [scan, items, usage, compressed, referral] = await Promise.all([
+  const [scan, items, usage, compressed, referral, fixable, tipState, aiLeft] = await Promise.all([
     getScanState(shop),
     prisma.auditItem.findMany({ where: { shop }, select: { resource: true, issues: true, score: true } }),
     getUsage(shop),
     prisma.compressedImage.aggregate({ where: { shop, status: "compressed" }, _sum: { originalBytes: true, newBytes: true }, _count: true }),
     shopReferralOf(shop),
+    fixableCounts(shop, plan),
+    buildTips(shop, plan),
+    remaining(shop, plan, "aiGenerations"),
   ]);
 
   const issueCounts: Partial<Record<IssueCode, number>> = {};
@@ -68,6 +76,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     plan,
+    fixable,
+    tips: tipState.tips,
+    llmsEnabled: tipState.llmsEnabled,
+    ai: { enabled: aiConfigured(), left: Number.isFinite(aiLeft) ? aiLeft : -1 },
+    firstFix: firstStep(plan),
     referralCode: referral?.code ?? "",
     trialBonus: REFERRAL_TRIAL_BONUS,
     scan,
@@ -98,10 +111,27 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   };
 };
 
-export const action = async ({ request }: ActionFunctionArgs) => {
+type ActionData = { scan?: Awaited<ReturnType<typeof runScanStep>>; fix?: FixStepResult; fixError?: string; dismissed?: string };
+
+export const action = async ({ request }: ActionFunctionArgs): Promise<ActionData> => {
   const { admin, session } = await authenticate.admin(request);
   const plan = await getActivePlan(admin);
   const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+  if (intent === "fix") {
+    try {
+      return { fix: await runFixStep(admin, session.shop, plan, parseStep(plan, form)) };
+    } catch (error) {
+      console.error("Easy SEO quick fix:", error);
+      if (error instanceof AiError) return { fixError: error.message };
+      return { fixError: error instanceof AdminError ? `Shopify said: ${error.message}` : "Something went wrong. Try again." };
+    }
+  }
+  if (intent === "dismiss-tip") {
+    const id = String(form.get("id") ?? "");
+    await dismissTip(session.shop, id);
+    return { dismissed: id };
+  }
   const state =
     form.get("intent") === "start"
       ? await startScan(session.shop, plan).then(() => runScanStep(session.shop, admin, plan))
@@ -196,6 +226,18 @@ export default function Dashboard() {
           </Card>
         </Layout.Section>
 
+        {!(scan?.finishedAt && data.fixable.total === 0 && data.llmsEnabled) && (
+          <Layout.Section>
+            <GettingStarted audited={Boolean(scan?.finishedAt)} fixed={data.fixable.total === 0} llmsOn={data.llmsEnabled} />
+          </Layout.Section>
+        )}
+
+        {scan?.finishedAt && !running && (
+          <Layout.Section>
+            <FixItCard fixable={data.fixable} firstStep={data.firstFix} ai={data.ai} score={data.score} />
+          </Layout.Section>
+        )}
+
         {data.total > 0 && (
           <Layout.Section>
             <InlineGrid columns={{ xs: 2, md: 4 }} gap="400">
@@ -241,19 +283,9 @@ export default function Dashboard() {
           </Layout.Section>
         )}
 
-        {data.total > 0 && !running && (
+        {scan?.finishedAt && !running && (
           <Layout.Section>
-            <Card>
-              <InlineStack align="space-between" blockAlign="center" gap="300">
-                <BlockStack gap="100">
-                  <Text as="h2" variant="headingMd">Google rich results</Text>
-                  <Text as="p" tone="subdued">
-                    Add product schema so Google can show price, stock and star ratings next to your listing. Free on every plan.
-                  </Text>
-                </BlockStack>
-                <Button url="/app/schema">Set up schema</Button>
-              </InlineStack>
-            </Card>
+            <RecommendedCard tips={data.tips} score={data.score} />
           </Layout.Section>
         )}
 

@@ -94,6 +94,9 @@ model ShopSettings {
   compressMaxEdge Int @default(2048)
   compressQuality Int @default(80)
 
+  // Home "Recommended" tips the merchant dismissed, comma-separated ids.
+  dismissedTips String @default("")
+
   updatedAt DateTime @updatedAt
 }
 
