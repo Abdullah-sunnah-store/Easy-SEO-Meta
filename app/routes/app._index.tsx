@@ -180,6 +180,11 @@ export default function Dashboard() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const quickWins = data.issues.slice(0, 3);
+  // An audit saved before images were stored can report missing alt text that
+  // isn't in the image table yet, so check the audit's own issue list too.
+  const missingFixed =
+    data.fixable.total === 0 && !data.issues.some((i) => ["title_missing", "desc_missing", "alt_missing"].includes(i.code));
+  const leftoverFix = data.issues.find((i) => ["title_missing", "desc_missing", "alt_missing"].includes(i.code))?.link;
 
   return (
     <Page>
@@ -226,9 +231,14 @@ export default function Dashboard() {
           </Card>
         </Layout.Section>
 
-        {!(scan?.finishedAt && data.fixable.total === 0 && data.llmsEnabled) && (
+        {!(scan?.finishedAt && missingFixed && data.llmsEnabled) && (
           <Layout.Section>
-            <GettingStarted audited={Boolean(scan?.finishedAt)} fixed={data.fixable.total === 0} llmsOn={data.llmsEnabled} />
+            <GettingStarted
+              audited={Boolean(scan?.finishedAt)}
+              fixed={missingFixed}
+              llmsOn={data.llmsEnabled}
+              fixUrl={data.fixable.total === 0 && !missingFixed ? leftoverFix : undefined}
+            />
           </Layout.Section>
         )}
 

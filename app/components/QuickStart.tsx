@@ -13,10 +13,27 @@ type HomeAction = { fix?: FixResult; fixError?: string; dismissed?: string };
 // 1. Getting started: three steps with a progress bar
 // ---------------------------------------------------------------------------
 
-export function GettingStarted({ audited, fixed, llmsOn }: { audited: boolean; fixed: boolean; llmsOn: boolean }) {
+export function GettingStarted({
+  audited,
+  fixed,
+  llmsOn,
+  fixUrl,
+}: {
+  audited: boolean;
+  fixed: boolean;
+  llmsOn: boolean;
+  /** Where to finish step 2 when the one-click fix has nothing left it can fill. */
+  fixUrl?: string;
+}) {
   const steps = [
     { label: "Run your SEO audit", detail: "See your score and what holds your store back.", done: audited },
-    { label: "Fix missing titles, descriptions and alt text", detail: "One click below: AI writes them for you.", done: audited && fixed },
+    {
+      label: "Fix missing titles, descriptions and alt text",
+      detail: fixUrl ? "A few are left to finish on their own page." : "One click below: AI writes them for you.",
+      done: audited && fixed,
+      url: fixUrl,
+      action: "Review",
+    },
     { label: "Turn on llms.txt for AI search", detail: "Help ChatGPT and other AI tools recommend your products.", done: llmsOn, url: "/app/llms" },
   ];
   const doneCount = steps.filter((s) => s.done).length;
@@ -57,7 +74,7 @@ export function GettingStarted({ audited, fixed, llmsOn }: { audited: boolean; f
                   {!s.done && <Text as="span" variant="bodySm" tone="subdued">{s.detail}</Text>}
                 </BlockStack>
               </InlineStack>
-              {!s.done && s.url && <Button url={s.url}>Turn on</Button>}
+              {!s.done && s.url && <Button url={s.url}>{s.action ?? "Turn on"}</Button>}
             </InlineStack>
           ))}
         </BlockStack>
@@ -187,7 +204,7 @@ export function FixItCard({
         {run.running && (
           <BlockStack gap="200">
             <ProgressBar progress={Math.min(98, total.current ? (done / total.current) * 100 : 50)} tone="primary" />
-            <Text as="p" tone="subdued">{`Writing… ${done.toLocaleString()} done so far. You can keep this page open; it takes about a second per item.`}</Text>
+            <Text as="p" tone="subdued">{`Writing… ${done.toLocaleString()} done so far. Keep this page open; each item takes a few seconds.`}</Text>
           </BlockStack>
         )}
         {error && <Banner tone="critical">{error}</Banner>}
