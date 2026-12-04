@@ -41,6 +41,10 @@ url = "https://easy-seo-meta.vercel.app/proxy"
 subpath = "easy-seo"
 prefix = "apps"
 
+[network_access]
+# Storefront code (schema block, app proxy) contacts no origins outside Shopify.
+allowed_sources = []
+
 [webhooks]
 api_version = "2026-07"
 
