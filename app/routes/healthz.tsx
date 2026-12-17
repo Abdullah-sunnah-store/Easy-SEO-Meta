@@ -12,7 +12,14 @@ import prisma from "../db.server";
 // app, which is far too late to learn about it - and Prisma loads its query
 // engine lazily, so a missing engine binary is invisible until something
 // queries.
-export const loader = async () => {
+export const loader = async ({ request }: { request: Request }) => {
+  // Default: process-only, no database. An uptime pinger hitting this every
+  // minute would keep Neon awake 24/7 and burn the free compute quota
+  // (Dec 2026). The deep DB round-trip is opt-in: /healthz?deep=1 — use it
+  // for release checks, not for frequent polling.
+  if (!new URL(request.url).searchParams.has("deep")) {
+    return new Response("ok", { status: 200 });
+  }
   try {
     await prisma.$queryRaw`SELECT 1`;
     return new Response("ok", { status: 200 });
