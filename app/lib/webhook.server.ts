@@ -46,7 +46,13 @@ function hmacMatches(rawBody: string, headerValue: string | null): boolean {
  * Shopify headers are absent; the docs permit either, but 401 is the more
  * accurate description of an unauthenticated request.)
  */
-export async function authenticateWebhook(request: Request) {
+/**
+ * HMAC verification only — no session load, no database. Lets a handler
+ * acknowledge a delivery it can safely ignore (see the products webhook
+ * dedupe) without waking Neon just to load the offline session.
+ * Returns the raw body; throws 401 on a bad/missing signature.
+ */
+export async function verifyWebhookHmac(request: Request): Promise<string> {
   // clone() so the body stays unread for authenticate.webhook below — reading
   // the original would leave it with an empty stream.
   const rawBody = await request.clone().text();
@@ -64,6 +70,11 @@ export async function authenticateWebhook(request: Request) {
     );
     throw new Response("Unauthorized", { status: 401 });
   }
+  return rawBody;
+}
+
+export async function authenticateWebhook(request: Request, preverifiedRawBody?: string) {
+  const rawBody = preverifiedRawBody ?? (await verifyWebhookHmac(request));
 
   try {
     return await authenticate.webhook(request);
