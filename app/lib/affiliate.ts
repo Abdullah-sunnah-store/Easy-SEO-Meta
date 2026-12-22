@@ -9,7 +9,7 @@ export const RECURRING_RATE = 0.1;
 /** Smallest withdrawal, USD. */
 export const MIN_WITHDRAW = 10;
 /** Extra free-trial days a store gets for arriving through an affiliate. */
-export const REFERRAL_TRIAL_BONUS = 7;
+export const REFERRAL_TRIAL_BONUS = 0;
 /** Withdrawals are paid within this many business days. */
 export const PAYOUT_DAYS_MIN = 7;
 export const PAYOUT_DAYS_MAX = 10;
