@@ -32,6 +32,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 // load, not on every in-app navigation.
 export const shouldRevalidate = () => false;
 
+const SUPPORT_EMAIL = "abdullahseo33@gmail.com";
+const SUPPORT_HREF = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Easy SEO & Meta support")}`;
+
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
 
@@ -50,8 +53,27 @@ export default function App() {
         <Link to="/app/llms">llms.txt</Link>
         <Link to="/app/settings">Settings</Link>
         <Link to="/app/plans">Plans</Link>
+        {/* External mailto: plain anchor with target _top so it opens the
+            merchant's mail client from inside the Shopify admin iframe. */}
+        <a href={SUPPORT_HREF} target="_top">
+          Support
+        </a>
       </NavMenu>
       <Outlet />
+      <footer
+        style={{
+          padding: "1rem 1.5rem 1.5rem",
+          textAlign: "center",
+          fontSize: "0.875rem",
+          color: "#616a75",
+        }}
+      >
+        Need help with Easy SEO &amp; Meta? Email support at{" "}
+        <a href={SUPPORT_HREF} target="_top" style={{ color: "#0d9488", fontWeight: 600 }}>
+          {SUPPORT_EMAIL}
+        </a>{" "}
+        — we reply to every message.
+      </footer>
     </AppProvider>
   );
 }
