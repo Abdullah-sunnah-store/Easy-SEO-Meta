@@ -118,7 +118,7 @@ export default function PlansPage() {
                           {`$${(offer.amount / 12).toFixed(2)}/month billed yearly${saving > 0 ? ` · save ${saving}%` : ""}`}
                         </Text>
                       )}
-                      {offer && active === FREE_PLAN && <Text as="p" variant="bodySm" tone="subdued">{offer.trialDays + trialBonus}-day free trial</Text>}
+                      {offer && active === FREE_PLAN && offer.trialDays + trialBonus > 0 && <Text as="p" variant="bodySm" tone="subdued">{offer.trialDays + trialBonus}-day free trial</Text>}
                     </Box>
                     <List>
                       {PLAN_FEATURES[tier].map((f) => <List.Item key={f}>{f}</List.Item>)}
@@ -137,7 +137,7 @@ export default function PlansPage() {
                             ? `Switch to ${cycle}`
                             : active !== FREE_PLAN
                               ? `Change to ${tier}`
-                              : "Start free trial"}
+                              : `Subscribe to ${tier}`}
                     </Button>
                   </BlockStack>
                 </Card>
