@@ -137,7 +137,7 @@ export default function PlansPage() {
                             ? `Switch to ${cycle}`
                             : active !== FREE_PLAN
                               ? `Change to ${tier}`
-                              : `Subscribe to ${tier}`}
+                              : "Start free trial"}
                     </Button>
                   </BlockStack>
                 </Card>
