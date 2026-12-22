@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
-import { Form, useActionData, useLoaderData } from "@remix-run/react";
+import { Form as RemixForm, useActionData, useLoaderData } from "@remix-run/react";
 import {
   AppProvider as PolarisAppProvider,
   BlockStack,
@@ -81,7 +81,7 @@ export default function Auth() {
     <PolarisAppProvider i18n={loaderData.polarisTranslations}>
       <Page>
         <Card>
-          <Form method="post">
+          <RemixForm method="post" target="_top">
             <FormLayout>
               <Text variant="headingMd" as="h2">
                 Log in
@@ -98,7 +98,7 @@ export default function Auth() {
               />
               <Button submit>Log in</Button>
             </FormLayout>
-          </Form>
+          </RemixForm>
         </Card>
       </Page>
     </PolarisAppProvider>

@@ -34,7 +34,7 @@ export default function App() {
           broken links and redirects — in bulk.
         </p>
         {showForm && (
-          <Form className={styles.form} method="post" action="/auth/login">
+          <Form className={styles.form} method="post" action="/auth/login" target="_top">
             <label className={styles.label}>
               <span>Shop domain</span>
               <input className={styles.input} type="text" name="shop" />

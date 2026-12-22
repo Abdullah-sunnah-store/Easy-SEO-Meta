@@ -33,13 +33,37 @@ export function shopFromHost(host: string | null | undefined): string | null {
   return legacy ? sanitizeShop(legacy[1]) : null;
 }
 
+/** Shop from an admin Referer ("admin.shopify.com/store/x/..."). */
+export function shopFromReferer(request: Request): string | null {
+  const referer = request.headers.get("referer") || request.headers.get("referrer");
+  if (!referer) return null;
+  try {
+    const url = new URL(referer);
+    if (url.hostname === "admin.shopify.com") {
+      const m = url.pathname.match(/^\/store\/([a-zA-Z0-9][a-zA-Z0-9-_]*)/);
+      return m ? sanitizeShop(`${m[1]}.myshopify.com`) : null;
+    }
+    if (url.hostname.endsWith(".myshopify.com")) return sanitizeShop(url.hostname);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /** True when the request is being loaded inside the Shopify admin iframe. */
 export function isEmbeddedRequest(request: Request): boolean {
   const url = new URL(request.url);
+  const referer = request.headers.get("referer") || "";
   return (
     url.searchParams.get("embedded") === "1" ||
     url.searchParams.has("host") ||
-    request.headers.get("sec-fetch-dest") === "iframe"
+    request.headers.get("sec-fetch-dest") === "iframe" ||
+    // Returning from billing, Shopify can load the bare application_url in
+    // the iframe with no shop/host/embedded params at all; the admin
+    // Referer is then the only embedded signal. Without it the shop-domain
+    // form was shown in the admin and its OAuth redirect was refused by
+    // accounts.shopify.com framing rules.
+    /^https:\/\/(admin\.shopify\.com|[a-z0-9-]+\.myshopify\.com)\//i.test(referer)
   );
 }
 
@@ -52,11 +76,17 @@ export function embeddedAppUrl(request: Request): string | null {
   const url = new URL(request.url);
   // Already sent back once and still landed here: stop rather than loop.
   if (url.searchParams.has(RETRY_PARAM)) return null;
-  const shop = sanitizeShop(url.searchParams.get("shop")) ?? shopFromHost(url.searchParams.get("host"));
+  const shop =
+    sanitizeShop(url.searchParams.get("shop")) ??
+    shopFromHost(url.searchParams.get("host")) ??
+    shopFromReferer(request);
   if (!shop) return null;
   const params = new URLSearchParams(url.searchParams);
   params.set("shop", shop);
   params.set("embedded", "1");
+  if (!params.has("host")) {
+    params.set("host", Buffer.from(`admin.shopify.com/store/${shop.replace(/\.myshopify\.com$/, "")}`).toString("base64"));
+  }
   params.set(RETRY_PARAM, "1");
   return `/app?${params.toString()}`;
 }
